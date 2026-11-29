@@ -29,7 +29,7 @@ from PySide6.QtWidgets import (
 from config.settings import OPERATION_LABELS, OPERATIONS, user_directory
 from gui.operation_delegate import OperationDelegate
 from gui.workers import BatchWorker
-from processing.ffmpeg_runner import FFmpegRunner
+from processing.ffmpeg_runner import CPU_PRESETS, FFmpegRunner
 from processing.file_naming import eligible, scan
 from processing.trial import TRIAL_OPERATIONS
 
@@ -164,9 +164,9 @@ class MainWindow(QMainWindow):
         self.log.setMaximumBlockCount(3000)
         layout.addWidget(self.log)
         bottom = QHBoxLayout()
-        diagnostics = QPushButton("Diagnostics / tool paths…")
-        diagnostics.clicked.connect(self.diagnostics)
-        bottom.addWidget(diagnostics)
+        self.settings_button = QPushButton("Settings…")
+        self.settings_button.clicked.connect(self.diagnostics)
+        bottom.addWidget(self.settings_button)
         self.cancel_button = QPushButton("Cancel processing")
         self.cancel_button.setEnabled(False)
         self.cancel_button.clicked.connect(self.cancel)
@@ -186,6 +186,7 @@ class MainWindow(QMainWindow):
             self.runner = FFmpegRunner(
                 str(self.preferences.value("ffmpeg", "")),
                 str(self.preferences.value("ffprobe", "")),
+                cpu_preset=str(self.preferences.value("cpu_preset", "automatic")),
             )
             self.log.appendPlainText(self.runner.ffmpeg + "\n" + self.runner.version)
 
@@ -250,11 +251,12 @@ class MainWindow(QMainWindow):
         reason = (
             self.runner.unavailable(operation)
             if self.runner
-            else "FFmpeg / FFprobe unavailable; see Diagnostics"
+            else "FFmpeg / FFprobe unavailable; see Settings"
         )
 
         # Both launch actions share the same capability and single-worker restrictions.
         busy = self.worker is not None
+        self.settings_button.setEnabled(not busy)
         for button in (self.selected_button, self.all_button):
             button.setEnabled(not busy and not reason)
             button.setToolTip(reason)
@@ -406,14 +408,26 @@ class MainWindow(QMainWindow):
             self.runner.cancel()
 
     def diagnostics(self) -> None:
-        """Show tool versions and allow explicit executable configuration."""
+        """Configure processing CPU usage and tool paths, and show tool versions."""
         from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QTextEdit
 
         dialog = QDialog(self)
-        dialog.setWindowTitle("ReefFrame diagnostics")
+        dialog.setWindowTitle("ReefFrame settings")
         dialog.resize(760, 550)
         layout = QVBoxLayout(dialog)
         form = QFormLayout()
+        cpu_preset = QComboBox()
+        for preset in CPU_PRESETS:
+            cpu_preset.addItem(preset.capitalize(), preset)
+        selected_preset = cpu_preset.findData(self.preferences.value("cpu_preset", "automatic"))
+        cpu_preset.setCurrentIndex(max(0, selected_preset))
+        form.addRow("Processing CPU usage", cpu_preset)
+        cpu_help = QLabel(
+            "Balanced and Low limit FFmpeg threads and may slow processing. "
+            "Actual CPU usage varies by operation."
+        )
+        cpu_help.setWordWrap(True)
+        form.addRow(cpu_help)
         controls = {}
         for tool in ("ffmpeg", "ffprobe"):
             control = QLineEdit(str(self.preferences.value(tool, "")))
@@ -441,8 +455,10 @@ class MainWindow(QMainWindow):
 
         # Do not replace the runner beneath an active job; new paths apply while idle only.
         if dialog.exec() and self.worker is None:
+            self.preferences.setValue("cpu_preset", cpu_preset.currentData())
             for tool, control in controls.items():
                 self.preferences.setValue(tool, control.text())
+            self.preferences.sync()
             self.check_dependencies()
             self.refresh()
 

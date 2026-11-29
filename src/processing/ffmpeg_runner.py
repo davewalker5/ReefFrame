@@ -14,6 +14,8 @@ from pathlib import Path
 
 LOGGER = logging.getLogger(__name__)
 
+CPU_PRESETS = {"automatic": None, "balanced": 4, "low": 1}
+
 
 @dataclass(frozen=True)
 class MediaInfo:
@@ -58,18 +60,22 @@ def locate_tool(name: str, configured: str = "") -> str:
 class FFmpegRunner:
     """Own dependency discovery, subprocess execution, and a cancellation event."""
 
-    def __init__(self, ffmpeg: str = "", ffprobe: str = "") -> None:
+    def __init__(
+        self, ffmpeg: str = "", ffprobe: str = "", *, cpu_preset: str = "automatic"
+    ) -> None:
         """
         Resolve executables; configured paths take precedence over PATH.
 
         :param ffmpeg: Explicit FFmpeg executable path, or an empty string for discovery.
         :param ffprobe: Explicit FFprobe executable path, or an empty string for discovery.
+        :param cpu_preset: Thread limit preset for FFmpeg processing.
         :raises FileNotFoundError: If either executable cannot be located.
         :raises subprocess.CalledProcessError: If dependency inspection fails.
         """
         self.ffmpeg = locate_tool("ffmpeg", ffmpeg)
         self.ffprobe = locate_tool("ffprobe", ffprobe)
         self.cancelled = threading.Event()
+        self.thread_limit = CPU_PRESETS.get(cpu_preset)
 
         # Inspect the chosen binary rather than trusting its package or Homebrew formula name.
         self.filters = self._inspect("-filters")
@@ -188,6 +194,25 @@ class FFmpegRunner:
         # A thread-safe event also prevents later batch phases from starting after cancellation.
         self.cancelled.set()
 
+    def _processing_arguments(self, arguments: list[str]) -> list[str]:
+        """
+        Scope thread limits to the filters, each video input and the output.
+
+        :param arguments: Processing phase arguments ending with the single output path.
+        :return: FFmpeg arguments for the selected CPU preset.
+        """
+        if self.thread_limit is None:
+            return arguments
+
+        limit = str(self.thread_limit)
+        configured = ["-filter_threads", limit, "-filter_complex_threads", limit]
+        for argument in arguments[:-1]:
+            if argument == "-i":
+                configured.extend(("-threads:v", limit))
+            configured.append(argument)
+        configured.extend(("-threads:v", limit, arguments[-1]))
+        return configured
+
     def run(
         self,
         arguments: list[str],
@@ -199,7 +224,7 @@ class FFmpegRunner:
         """
         Run an argument list, draining both pipes and terminating promptly on cancellation.
 
-        :param arguments: FFmpeg arguments supplied separately, without shell interpretation.
+        :param arguments: FFmpeg arguments ending with the single output path.
         :param directory: Private working directory used by the child process.
         :param duration: Source duration in seconds; zero disables percentage estimation.
         :param progress: Callback receiving estimated progress percentages from zero to 100.
@@ -221,13 +246,22 @@ class FFmpegRunner:
             "-progress",
             "pipe:1",
             "-nostats",
-            *arguments,
+            *self._processing_arguments(arguments),
         ]
         LOGGER.info("%s", shlex.join(command))
         log(shlex.join(command))
         events = queue.Queue()
+        environment = None
+        if self.thread_limit is not None:
+            # OpenMP-enabled VidStab builds manage their own motion-detection threads.
+            environment = os.environ | {"OMP_NUM_THREADS": str(self.thread_limit)}
         with subprocess.Popen(
-            command, cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+            command,
+            cwd=directory,
+            env=environment,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
         ) as process:
 
             def drain(stream: object, diagnostic: bool) -> None:
