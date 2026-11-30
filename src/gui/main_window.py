@@ -2,6 +2,9 @@
 
 import importlib
 import subprocess
+import sys
+import tomllib
+from importlib.metadata import PackageNotFoundError, version
 from importlib.resources import files
 from pathlib import Path
 
@@ -39,13 +42,34 @@ DIALOGS = {
 }
 
 
+def application_title() -> str:
+    """
+    Resolve the title from the project version for source, bundled, and installed runs.
+
+    :return: Display title for the main window.
+    """
+    bundle_root = getattr(sys, "_MEIPASS", None)
+    root = Path(bundle_root) if bundle_root else Path(__file__).resolve().parents[2]
+    project = root / "pyproject.toml"
+    if project.is_file():
+        with project.open("rb") as file:
+            return f"ReefFrame {tomllib.load(file)['project']['version']}"
+
+    # An installed wheel carries the version declared by pyproject.toml in its metadata.
+    try:
+        return f"ReefFrame {version('reef-frame')}"
+    except PackageNotFoundError:
+        return "ReefFrame"
+
+
 class MainWindow(QMainWindow):
     """Present a focused file-based processing workflow."""
 
     def __init__(self) -> None:
         """Restore window preferences and initialise dependency diagnostics."""
         super().__init__()
-        self.setWindowTitle("ReefFrame • Underwater video preparation")
+        display_title = application_title()
+        self.setWindowTitle(display_title)
         self.resize(1100, 760)
 
         # Keep window preferences separate from operation presets and installed resources.
@@ -82,7 +106,7 @@ class MainWindow(QMainWindow):
         icon.setFixedSize(icon_size, icon_size)
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         heading.addWidget(icon, 0, 0, 2, 1)
-        title = QLabel("ReefFrame")
+        title = QLabel(display_title)
         title.setStyleSheet("font-size: 28px; font-weight: bold; color: #25c6bb")
         heading.addWidget(title, 0, 1)
         heading.addWidget(QLabel("Prepare, enhance and refine your underwater footage"), 1, 1)
@@ -421,13 +445,7 @@ class MainWindow(QMainWindow):
             cpu_preset.addItem(preset.capitalize(), preset)
         selected_preset = cpu_preset.findData(self.preferences.value("cpu_preset", "automatic"))
         cpu_preset.setCurrentIndex(max(0, selected_preset))
-        form.addRow("Processing CPU usage", cpu_preset)
-        cpu_help = QLabel(
-            "Balanced and Low limit FFmpeg threads and may slow processing. "
-            "Actual CPU usage varies by operation."
-        )
-        cpu_help.setWordWrap(True)
-        form.addRow(cpu_help)
+        form.addRow("Processing CPU Profile", cpu_preset)
         controls = {}
         for tool in ("ffmpeg", "ffprobe"):
             control = QLineEdit(str(self.preferences.value(tool, "")))
