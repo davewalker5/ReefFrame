@@ -44,7 +44,7 @@ class PipelineConfiguration:
     overwrite: bool
 
     @classmethod
-    def from_settings(cls, settings: dict) -> PipelineConfiguration:
+    def from_settings(cls, settings: dict):
         """Validate and freeze the stage order and effective encoding policy.
 
         :param settings: Complete nested pipeline settings.

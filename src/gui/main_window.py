@@ -2,6 +2,9 @@
 
 import importlib
 import subprocess
+import sys
+import tomllib
+from importlib.metadata import PackageNotFoundError, version
 from importlib.resources import files
 from pathlib import Path
 
@@ -29,7 +32,7 @@ from PySide6.QtWidgets import (
 from config.settings import OPERATION_LABELS, OPERATIONS, user_directory
 from gui.operation_delegate import OperationDelegate
 from gui.workers import BatchWorker
-from processing.ffmpeg_runner import FFmpegRunner
+from processing.ffmpeg_runner import CPU_PRESETS, FFmpegRunner
 from processing.file_naming import eligible, scan
 from processing.trial import TRIAL_OPERATIONS
 
@@ -39,13 +42,34 @@ DIALOGS = {
 }
 
 
+def application_title() -> str:
+    """
+    Resolve the title from the project version for source, bundled, and installed runs.
+
+    :return: Display title for the main window.
+    """
+    bundle_root = getattr(sys, "_MEIPASS", None)
+    root = Path(bundle_root) if bundle_root else Path(__file__).resolve().parents[2]
+    project = root / "pyproject.toml"
+    if project.is_file():
+        with project.open("rb") as file:
+            return f"ReefFrame {tomllib.load(file)['project']['version']}"
+
+    # An installed wheel carries the version declared by pyproject.toml in its metadata.
+    try:
+        return f"ReefFrame {version('reef-frame')}"
+    except PackageNotFoundError:
+        return "ReefFrame"
+
+
 class MainWindow(QMainWindow):
     """Present a focused file-based processing workflow."""
 
     def __init__(self) -> None:
         """Restore window preferences and initialise dependency diagnostics."""
         super().__init__()
-        self.setWindowTitle("ReefFrame • Underwater video preparation")
+        display_title = application_title()
+        self.setWindowTitle(display_title)
         self.resize(1100, 760)
 
         # Keep window preferences separate from operation presets and installed resources.
@@ -82,7 +106,7 @@ class MainWindow(QMainWindow):
         icon.setFixedSize(icon_size, icon_size)
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         heading.addWidget(icon, 0, 0, 2, 1)
-        title = QLabel("ReefFrame")
+        title = QLabel(display_title)
         title.setStyleSheet("font-size: 28px; font-weight: bold; color: #25c6bb")
         heading.addWidget(title, 0, 1)
         heading.addWidget(QLabel("Prepare, enhance and refine your underwater footage"), 1, 1)
@@ -164,9 +188,9 @@ class MainWindow(QMainWindow):
         self.log.setMaximumBlockCount(3000)
         layout.addWidget(self.log)
         bottom = QHBoxLayout()
-        diagnostics = QPushButton("Diagnostics / tool paths…")
-        diagnostics.clicked.connect(self.diagnostics)
-        bottom.addWidget(diagnostics)
+        self.settings_button = QPushButton("Settings…")
+        self.settings_button.clicked.connect(self.diagnostics)
+        bottom.addWidget(self.settings_button)
         self.cancel_button = QPushButton("Cancel processing")
         self.cancel_button.setEnabled(False)
         self.cancel_button.clicked.connect(self.cancel)
@@ -186,6 +210,7 @@ class MainWindow(QMainWindow):
             self.runner = FFmpegRunner(
                 str(self.preferences.value("ffmpeg", "")),
                 str(self.preferences.value("ffprobe", "")),
+                cpu_preset=str(self.preferences.value("cpu_preset", "automatic")),
             )
             self.log.appendPlainText(self.runner.ffmpeg + "\n" + self.runner.version)
 
@@ -250,11 +275,12 @@ class MainWindow(QMainWindow):
         reason = (
             self.runner.unavailable(operation)
             if self.runner
-            else "FFmpeg / FFprobe unavailable; see Diagnostics"
+            else "FFmpeg / FFprobe unavailable; see Settings"
         )
 
         # Both launch actions share the same capability and single-worker restrictions.
         busy = self.worker is not None
+        self.settings_button.setEnabled(not busy)
         for button in (self.selected_button, self.all_button):
             button.setEnabled(not busy and not reason)
             button.setToolTip(reason)
@@ -406,14 +432,20 @@ class MainWindow(QMainWindow):
             self.runner.cancel()
 
     def diagnostics(self) -> None:
-        """Show tool versions and allow explicit executable configuration."""
+        """Configure processing CPU usage and tool paths, and show tool versions."""
         from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QTextEdit
 
         dialog = QDialog(self)
-        dialog.setWindowTitle("ReefFrame diagnostics")
+        dialog.setWindowTitle("ReefFrame settings")
         dialog.resize(760, 550)
         layout = QVBoxLayout(dialog)
         form = QFormLayout()
+        cpu_preset = QComboBox()
+        for preset in CPU_PRESETS:
+            cpu_preset.addItem(preset.capitalize(), preset)
+        selected_preset = cpu_preset.findData(self.preferences.value("cpu_preset", "automatic"))
+        cpu_preset.setCurrentIndex(max(0, selected_preset))
+        form.addRow("Processing CPU Profile", cpu_preset)
         controls = {}
         for tool in ("ffmpeg", "ffprobe"):
             control = QLineEdit(str(self.preferences.value(tool, "")))
@@ -441,8 +473,10 @@ class MainWindow(QMainWindow):
 
         # Do not replace the runner beneath an active job; new paths apply while idle only.
         if dialog.exec() and self.worker is None:
+            self.preferences.setValue("cpu_preset", cpu_preset.currentData())
             for tool, control in controls.items():
                 self.preferences.setValue(tool, control.text())
+            self.preferences.sync()
             self.check_dependencies()
             self.refresh()
 
