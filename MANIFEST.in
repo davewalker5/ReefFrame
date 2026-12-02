@@ -1,4 +1,3 @@
-include ReefFrame.spec
 recursive-include assets/icons *.svg *.png *.icns
 include scripts/build_icon.py
 include docs/ReefFrame.md
