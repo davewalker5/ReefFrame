@@ -2,7 +2,6 @@
 
 import importlib
 import subprocess
-import sys
 import tomllib
 from importlib.metadata import PackageNotFoundError, version
 from importlib.resources import files
@@ -46,13 +45,11 @@ DIALOGS = {
 
 def application_title() -> str:
     """
-    Resolve the title from the project version for source, bundled, and installed runs.
+    Resolve the title from the project version for source and installed runs.
 
     :return: Display title for the main window.
     """
-    bundle_root = getattr(sys, "_MEIPASS", None)
-    root = Path(bundle_root) if bundle_root else Path(__file__).resolve().parents[2]
-    project = root / "pyproject.toml"
+    project = Path(__file__).resolve().parents[2] / "pyproject.toml"
     if project.is_file():
         with project.open("rb") as file:
             return f"ReefFrame {tomllib.load(file)['project']['version']}"
