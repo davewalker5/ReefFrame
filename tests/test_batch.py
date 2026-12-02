@@ -26,7 +26,10 @@ def test_per_output_preset(tmp_path, operation, trial, overwrite):
     """
     source = tmp_path / "source.mp4"
     source.write_bytes(b"source")
-    settings = load_default(operation) | {"output_name": "custom.mp4", "overwrite": overwrite}
+    settings = load_default(operation) | {
+        "output_name": "custom.mp4",
+        "overwrite": overwrite,
+    }
     destination = output_path(source, operation, settings)
     if trial is not None:
         destination = destination.with_stem(destination.stem + trial.suffix())
@@ -51,7 +54,9 @@ def test_per_output_preset(tmp_path, operation, trial, overwrite):
         probe=lambda path: SimpleNamespace(duration=1),
         run=render,
     )
-    result = run_batch([source], operation, settings, runner, lambda *args: None, trial=trial)[0]
+    result = run_batch(
+        [source], operation, settings, runner, lambda *args: None, trial=trial
+    )[0]
     assert result.status == "completed", result.message
     preset = result.output.with_suffix(".json")
     assert load_preset(preset, operation) == settings
@@ -101,7 +106,9 @@ def test_integration(clip, operation, comparison):
         source = clip
     settings = load_default(operation) | {"comparison": comparison}
     events = []
-    result = run_batch([source], operation, settings, runner, lambda *args: events.append(args))
+    result = run_batch(
+        [source], operation, settings, runner, lambda *args: events.append(args)
+    )
     assert result[0].status == "completed", result[0].message
     progress_events = [event for event in events if event[1] >= 0]
     assert progress_events[-1] == (source.name, 100, "Completed")
@@ -119,7 +126,8 @@ def test_integration(clip, operation, comparison):
         expected = 960 if operation == "gif" else 320
         assert metadata.width == expected
     assert (
-        run_batch([source], operation, settings, runner, lambda *args: None)[0].status == "skipped"
+        run_batch([source], operation, settings, runner, lambda *args: None)[0].status
+        == "skipped"
     )
     assert source.exists()
     assert not list(source.parent.glob(".reefframe-*"))
@@ -146,7 +154,11 @@ def test_failed_output_preserves_existing(clip):
 
     runner.run = fail
     result = run_batch(
-        [clip], "reduce", load_default("reduce") | {"overwrite": True}, runner, lambda *args: None
+        [clip],
+        "reduce",
+        load_default("reduce") | {"overwrite": True},
+        runner,
+        lambda *args: None,
     )
     assert result[0].status == "failed"
     assert destination.read_bytes() == b"existing"
@@ -162,7 +174,10 @@ def test_cancelled_queue_never_starts(clip):
     """
     runner = FFmpegRunner()
     runner.cancel()
-    assert run_batch([clip], "reduce", load_default("reduce"), runner, lambda *args: None) == []
+    assert (
+        run_batch([clip], "reduce", load_default("reduce"), runner, lambda *args: None)
+        == []
+    )
     assert not clip.with_name(clip.stem + "-reduced.mp4").exists()
 
 

@@ -82,7 +82,11 @@ def user_directory() -> Path:
 
     :return: Platform-specific user configuration directory; it may not exist yet.
     """
-    return Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation))
+    return Path(
+        QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.AppConfigLocation
+        )
+    )
 
 
 def log_directory() -> Path:
@@ -91,7 +95,11 @@ def log_directory() -> Path:
     :return: Log directory; it may not exist yet.
     """
     return (
-        Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppLocalDataLocation))
+        Path(
+            QStandardPaths.writableLocation(
+                QStandardPaths.StandardLocation.AppLocalDataLocation
+            )
+        )
         / "logs"
     )
 
@@ -106,6 +114,7 @@ def migrate_user_settings() -> None:
     destination = user_directory()
     if legacy == destination:
         return
+
     destination.mkdir(parents=True, exist_ok=True)
     for name in ("preferences.ini", "presets"):
         source = legacy / name
@@ -127,9 +136,10 @@ def load_default(operation: str) -> dict:
     """
     if operation not in OPERATIONS:
         raise ValueError("Unknown operation")
-    return json.loads(files("config").joinpath("defaults", operation + ".json").read_text())[
-        "settings"
-    ]
+
+    return json.loads(
+        files("config").joinpath("defaults", operation + ".json").read_text()
+    )["settings"]
 
 
 def validate(operation: str, settings: dict) -> dict:
@@ -145,33 +155,44 @@ def validate(operation: str, settings: dict) -> dict:
         from config.pipeline import validate_pipeline
 
         return validate_pipeline(settings)
+
     expected = load_default(operation)
     if not isinstance(settings, dict) or settings.keys() != expected.keys():
         raise ValueError("Settings must contain exactly the documented keys")
+
     for key, default in expected.items():
         value = settings[key]
         valid = type(value) is type(default)
         if type(default) is float:
             # Python integers are finite even when too large for a C double.
             # Range checks reject them without overflowing math.isfinite().
-            valid = type(value) in (int, float) and (type(value) is int or math.isfinite(value))
+            valid = type(value) in (int, float) and (
+                type(value) is int or math.isfinite(value)
+            )
+
         if not valid:
             raise ValueError(f"Invalid type for {key}")
+
         if key in RANGES and not RANGES[key][0] <= value <= RANGES[key][1]:
             raise ValueError(f"{key} must be between {RANGES[key]}")
+
         if key in CHOICES and value not in CHOICES[key]:
             raise ValueError(f"Unsupported {key}: {value}")
+
     if "timestamp" in settings and not re.fullmatch(
         r"[0-9]{2}:[0-5][0-9]:[0-5][0-9](\.[0-9]+)?", settings["timestamp"]
     ):
         raise ValueError("Timestamp must be HH:MM:SS[.fraction]")
+
     if "audio_bitrate" in settings and not re.fullmatch(
         r"[1-9][0-9]{0,3}k", settings["audio_bitrate"]
     ):
         raise ValueError("Audio bitrate must be a positive kbit/s value, e.g. 192k")
+
     name = settings["output_name"]
     if name and (Path(name).name != name or name in (".", "..") or "\\" in name):
         raise ValueError("Output name must be a filename, without a directory")
+
     return dict(settings)
 
 
@@ -186,13 +207,23 @@ def load_preset(path: Path, operation: str) -> dict:
     :raises OSError: If the preset cannot be read.
     """
     document = json.loads(path.read_text())
-    if not isinstance(document, dict) or set(document) != {"version", "operation", "settings"}:
+    if not isinstance(document, dict) or set(document) != {
+        "version",
+        "operation",
+        "settings",
+    }:
         raise ValueError("Invalid preset structure")
-    if operation == "enhance" and document["operation"] == "enhance" and document["version"] == 1:
+
+    if (
+        operation == "enhance"
+        and document["operation"] == "enhance"
+        and document["version"] == 1
+    ):
         raise ValueError(
             "The Enhancement Pipeline preset format changed. Recreate this legacy preset; "
             "its vibrance adjustment cannot be imported into the new six-stage pipeline."
         )
+
     version = 2 if operation == "enhance" else 1
     if (
         type(document["version"]) is not int
@@ -200,6 +231,7 @@ def load_preset(path: Path, operation: str) -> dict:
         or document["operation"] != operation
     ):
         raise ValueError("Preset version or operation mismatch")
+
     return validate(operation, document["settings"])
 
 
@@ -228,7 +260,9 @@ def preset_directory(fallback: Path) -> Path:
     :param fallback: Existing default location for this dialog.
     :return: Valid remembered directory or the supplied fallback.
     """
-    preferences = QSettings(str(user_directory() / "preferences.ini"), QSettings.Format.IniFormat)
+    preferences = QSettings(
+        str(user_directory() / "preferences.ini"), QSettings.Format.IniFormat
+    )
     stored = preferences.value("preset_directory", "")
     directory = Path(str(stored)) if stored else None
     return directory if directory is not None and directory.is_dir() else fallback
@@ -239,6 +273,8 @@ def remember_preset_directory(path: Path) -> None:
 
     :param path: Successfully used preset file path.
     """
-    preferences = QSettings(str(user_directory() / "preferences.ini"), QSettings.Format.IniFormat)
+    preferences = QSettings(
+        str(user_directory() / "preferences.ini"), QSettings.Format.IniFormat
+    )
     preferences.setValue("preset_directory", str(path.resolve().parent))
     preferences.sync()

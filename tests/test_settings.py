@@ -69,10 +69,16 @@ def test_standard_directories(monkeypatch, tmp_path):
     from config import settings
 
     locations = {
-        settings.QStandardPaths.StandardLocation.AppConfigLocation: str(tmp_path / "config"),
-        settings.QStandardPaths.StandardLocation.AppLocalDataLocation: str(tmp_path / "data"),
+        settings.QStandardPaths.StandardLocation.AppConfigLocation: str(
+            tmp_path / "config"
+        ),
+        settings.QStandardPaths.StandardLocation.AppLocalDataLocation: str(
+            tmp_path / "data"
+        ),
     }
-    monkeypatch.setattr(settings.QStandardPaths, "writableLocation", locations.__getitem__)
+    monkeypatch.setattr(
+        settings.QStandardPaths, "writableLocation", locations.__getitem__
+    )
     assert settings.user_directory() == tmp_path / "config"
     assert settings.log_directory() == tmp_path / "data" / "logs"
 

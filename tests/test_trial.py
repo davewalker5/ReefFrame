@@ -48,7 +48,7 @@ def test_trial_dialog(application, operation):
 @pytest.mark.parametrize("operation", TRIAL_OPERATIONS)
 @pytest.mark.parametrize("comparison", [False, True])
 def test_trial_phase_inputs(operation, comparison):
-    """Seek every original-source input equally, without seeking the stable intermediate.
+    """Seek original inputs, leave intermediate inputs alone and cap phase outputs.
 
     :param operation: Supported trial operation.
     :param comparison: Whether to include a comparison render.
@@ -67,6 +67,7 @@ def test_trial_phase_inputs(operation, comparison):
         args = TrialRange(12.5, 18).apply(arguments, str(source))
         index = args.index(str(source))
         assert args[index - 5 : index] == ["-ss", "12.5", "-t", "5.5", "-i"]
+        assert args[-3:] == ["-t", "5.5", arguments[-1]]
         if "stable.mkv" in args and args[-1] != "stable.mkv":
             index = args.index("stable.mkv")
             assert args[index - 2 : index] == [str(source), "-i"]
@@ -83,13 +84,21 @@ def test_trial_output(clip, operation, comparison):
     :param comparison: Whether to include original/processed comparison.
     """
     runner = FFmpegRunner()
-    settings = load_default(operation) | {"comparison": comparison, "preset": "ultrafast"}
+    settings = load_default(operation) | {
+        "comparison": comparison,
+        "preset": "ultrafast",
+    }
     if reason := runner.unavailable(
         operation, comparison, settings if operation == "enhance" else None
     ):
         pytest.skip(reason)
     result = run_batch(
-        [clip], operation, settings, runner, lambda *args: None, trial=TrialRange(0.25, 0.75)
+        [clip],
+        operation,
+        settings,
+        runner,
+        lambda *args: None,
+        trial=TrialRange(0.25, 0.75),
     )[0]
     assert result.status == "completed", result.message
     assert "-trial-0.25s-to-0.75s" in result.output.name
@@ -100,7 +109,9 @@ def test_trial_output(clip, operation, comparison):
     assert clip.exists()
 
 
-@pytest.mark.parametrize("start,end", [(-1, 1), (1, 1), (2, 1), (0, 11), (float("nan"), 1)])
+@pytest.mark.parametrize(
+    "start,end", [(-1, 1), (1, 1), (2, 1), (0, 11), (float("nan"), 1)]
+)
 def test_invalid_trial_range(start, end):
     """Reject empty, reversed, out-of-bounds and non-finite ranges.
 
@@ -132,7 +143,9 @@ def test_trial_queue_restrictions():
 
 
 @pytest.mark.parametrize("all_eligible,count", [(False, 1), (False, 2), (True, 1)])
-def test_trial_selection_context(application, tmp_path, monkeypatch, all_eligible, count):
+def test_trial_selection_context(
+    application, tmp_path, monkeypatch, all_eligible, count
+):
     """Only an explicitly selected single row enables trial controls in the launch dialog.
 
     :param application: Shared offscreen Qt application fixture.
@@ -205,7 +218,12 @@ def test_custom_trial_output_and_invalid_interval(clip):
     assert invalid.status == "failed"
     assert not (clip.parent / "custom-trial-0s-to-2s.mp4").exists()
     result = run_batch(
-        [clip], "enhance", settings, runner, lambda *args: None, trial=TrialRange(0, 0.5)
+        [clip],
+        "enhance",
+        settings,
+        runner,
+        lambda *args: None,
+        trial=TrialRange(0, 0.5),
     )[0]
     assert result.status == "completed", result.message
     assert result.output.name == "custom-trial-0s-to-0.5s.mp4"

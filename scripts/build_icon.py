@@ -41,7 +41,9 @@ def main() -> None:
             (icons / "reefframe.png").write_bytes(payload)
             (root / "src/resources/reefframe.png").write_bytes(payload)
     body = b"".join(chunks)
-    (icons / "reefframe.icns").write_bytes(b"icns" + struct.pack(">I", len(body) + 8) + body)
+    (icons / "reefframe.icns").write_bytes(
+        b"icns" + struct.pack(">I", len(body) + 8) + body
+    )
     application.quit()
 
 

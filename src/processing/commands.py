@@ -41,13 +41,18 @@ def audio_arguments(settings: dict, transcode: bool = False) -> list[str]:
     policy = settings.get("audio_policy", "aac" if transcode else "copy")
     if policy == "remove":
         return ["-an"]
+
     return ["-map", "0:a?", "-c:a", policy] + (
         ["-b:a", settings.get("audio_bitrate", "192k")] if policy == "aac" else []
     )
 
 
 def filtered_video(
-    source: Path, destination: Path, settings: dict, filters: str, transcode: bool = False
+    source: Path,
+    destination: Path,
+    settings: dict,
+    filters: str,
+    transcode: bool = False,
 ) -> list[str]:
     """
     Construct a filtered render, optionally stacking original on the left.
@@ -68,6 +73,7 @@ def filtered_video(
         arguments += ["-filter_complex", graph, "-map", "[v]"]
     else:
         arguments += ["-map", "0:v:0", "-vf", filters]
+
     return (
         arguments
         + video_arguments(settings)

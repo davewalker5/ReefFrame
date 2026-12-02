@@ -64,9 +64,11 @@ class BaseOperationDialog(QDialog):
                 "Video comparisons fit within 1920 × 1080 for smooth playback. "
                 "Aspect ratio and frame timing are preserved."
             )
+
         self.trial_duration = 0.0
         if operation in TRIAL_OPERATIONS:
             self.build_trial_controls()
+
         self.add_field("overwrite", "Overwrite existing outputs")
         self.add_field("output_name", "Output filename (blank = automatic)")
         self.controls["output_name"].setToolTip(
@@ -85,6 +87,7 @@ class BaseOperationDialog(QDialog):
             button = QPushButton(label)
             button.clicked.connect(callback)
             row.addWidget(button)
+
         row.addStretch()
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -119,6 +122,7 @@ class BaseOperationDialog(QDialog):
             info.setToolTip(note)
             info.setAccessibleDescription(note)
             row.addWidget(info)
+
         row.addStretch()
         self.form.addRow(self.trial_group)
         self.trial_times = QWidget()
@@ -126,10 +130,14 @@ class BaseOperationDialog(QDialog):
         times.setContentsMargins(0, 0, 0, 0)
         self.trial_start = QLineEdit("00:00:00")
         self.trial_end = QLineEdit("00:00:00")
-        for label, control in (("Start time", self.trial_start), ("End time", self.trial_end)):
+        for label, control in (
+            ("Start time", self.trial_start),
+            ("End time", self.trial_end),
+        ):
             control.setAccessibleName(label)
             control.setToolTip("HH:MM:SS or HH:MM:SS.mmm")
             times.addRow(label, control)
+
         self.form.addRow(self.trial_times)
         self.trial_enabled.toggled.connect(self.trial_times.setEnabled)
         self.trial_times.setEnabled(False)
@@ -156,6 +164,7 @@ class BaseOperationDialog(QDialog):
         """
         if self.operation not in TRIAL_OPERATIONS:
             return
+
         available = math.isfinite(duration) and duration > 0
         self.trial_duration = duration if available else 0
         self.trial_enabled.setChecked(False)
@@ -175,15 +184,21 @@ class BaseOperationDialog(QDialog):
         """
         if self.operation not in TRIAL_OPERATIONS or not self.trial_group.isEnabled():
             return None
+
         if not self.trial_enabled.isChecked():
             return None
+
         seconds = []
         for control in (self.trial_start, self.trial_end):
             text = control.text().strip()
-            if not re.fullmatch(r"[0-9]{2,}:[0-5][0-9]:[0-5][0-9](\.[0-9]{1,3})?", text):
+            if not re.fullmatch(
+                r"[0-9]{2,}:[0-5][0-9]:[0-5][0-9](\.[0-9]{1,3})?", text
+            ):
                 raise ValueError("Trial times must use HH:MM:SS or HH:MM:SS.mmm")
+
             hours, minutes, rest = text.split(":")
             seconds.append(int(hours) * 3600 + int(minutes) * 60 + float(rest))
+
         trial = TrialRange(*seconds)
         trial.validate(self.trial_duration)
         return trial
@@ -217,6 +232,7 @@ class BaseOperationDialog(QDialog):
         for key, value in validate(self.operation, values).items():
             if key not in self.controls:
                 continue
+
             set_control_value(self.controls[key], value)
 
     def settings(self) -> dict:
@@ -230,6 +246,7 @@ class BaseOperationDialog(QDialog):
         values = load_default(self.operation)
         for key, control in self.controls.items():
             values[key] = control_value(control)
+
         return validate(self.operation, values)
 
     def accept(self) -> None:
@@ -241,6 +258,7 @@ class BaseOperationDialog(QDialog):
         except (ValueError, OSError) as error:
             self.error.setText(str(error))
             return
+
         super().accept()
 
     def restore_defaults(self) -> None:
@@ -254,7 +272,10 @@ class BaseOperationDialog(QDialog):
     def import_preset(self) -> None:
         """Import a named JSON preset, displaying invalid data errors."""
         name, _ = QFileDialog.getOpenFileName(
-            self, "Load preset", str(preset_directory(user_directory())), "JSON (*.json)"
+            self,
+            "Load preset",
+            str(preset_directory(user_directory())),
+            "JSON (*.json)",
         )
         if name:
             try:
@@ -268,7 +289,10 @@ class BaseOperationDialog(QDialog):
         directory = preset_directory(user_directory() / "presets")
         directory.mkdir(parents=True, exist_ok=True)
         name, _ = QFileDialog.getSaveFileName(
-            self, "Save preset", str(directory / (self.operation + ".json")), "JSON (*.json)"
+            self,
+            "Save preset",
+            str(directory / (self.operation + ".json")),
+            "JSON (*.json)",
         )
         if name:
             try:

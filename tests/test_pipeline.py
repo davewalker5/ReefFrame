@@ -74,11 +74,14 @@ def test_all_pipeline_plans(enabled: tuple[str, ...], comparison: bool) -> None:
     assert sum(arguments.count("-c:v") for _, arguments in plan.phases) == 1
     assert all(arguments.count("-i") == 1 for _, arguments in plan.phases)
     assert all(
-        "stable.mkv" not in arguments and "ffv1" not in arguments for _, arguments in plan.phases
+        "stable.mkv" not in arguments and "ffv1" not in arguments
+        for _, arguments in plan.phases
     )
     arguments = plan.phases[-1][1]
     assert arguments[-1] == str(destination)
-    assert arguments[arguments.index("-crf") + 1] == ("26" if "reduce" in enabled else "18")
+    assert arguments[arguments.index("-crf") + 1] == (
+        "26" if "reduce" in enabled else "18"
+    )
     assert arguments.count("-c:a") == 1
     graph = arguments[arguments.index("-filter_complex" if comparison else "-vf") + 1]
     if comparison:
@@ -165,7 +168,9 @@ def test_pipeline_preset_version_and_copy(tmp_path: Path) -> None:
 
 def test_effective_capabilities() -> None:
     """Disabled and neutral filters cannot prevent a supported pipeline from running."""
-    settings = load_default("enhance") | {"enabled": ["gamma", "colour", "contrast", "reduce"]}
+    settings = load_default("enhance") | {
+        "enabled": ["gamma", "colour", "contrast", "reduce"]
+    }
     configuration = PipelineConfiguration.from_settings(settings)
     assert required_filters(configuration) == ("null",)
     runner = object.__new__(FFmpegRunner)
@@ -175,8 +180,12 @@ def test_effective_capabilities() -> None:
     assert not runner.unavailable("enhance", False, settings)
     assert not runner.unavailable("enhance", True, settings | {"comparison": True})
     assert "eq" in runner.unavailable("enhance", False, load_default("enhance"))
-    assert "vidstab" in runner.unavailable("enhance", False, pipeline_settings(("stabilise",)))
-    assert "aac" in runner.unavailable("enhance", False, settings | {"audio_policy": "aac"})
+    assert "vidstab" in runner.unavailable(
+        "enhance", False, pipeline_settings(("stabilise",))
+    )
+    assert "aac" in runner.unavailable(
+        "enhance", False, settings | {"audio_policy": "aac"}
+    )
 
 
 def test_pipeline_sections_and_retained_values(
@@ -219,7 +228,11 @@ def test_pipeline_sections_and_retained_values(
     assert values["enabled"] == ["reduce"]
     assert dialog.normal_encoding.isHidden()
     assert not dialog.stage_sections["reduce"].isHidden()
-    assert all(dialog.stage_sections[name].isHidden() for name in STAGE_ORDER if name != "reduce")
+    assert all(
+        dialog.stage_sections[name].isHidden()
+        for name in STAGE_ORDER
+        if name != "reduce"
+    )
     assert values["crf"] == 20 and values["reduction_crf"] == 29
     assert values["stages"]["colour"]["blue_gain"] == 0.65
     assert values["output_name"] == old_values["output_name"]
@@ -285,7 +298,9 @@ def test_selection_preset_import(
     path = tmp_path / "pipeline.json"
     values = pipeline_settings(("colour", "reduce"))
     save_preset(path, "enhance", values)
-    monkeypatch.setattr(module.QFileDialog, "getOpenFileName", lambda *args: (str(path), ""))
+    monkeypatch.setattr(
+        module.QFileDialog, "getOpenFileName", lambda *args: (str(path), "")
+    )
     selection = OperationSelectionDialog(load_default("enhance"))
     selection.import_preset()
     assert selection.values == values
@@ -350,7 +365,12 @@ def test_pipeline_render(
     events = []
     original = clip.read_bytes()
     result = run_batch(
-        [clip], "enhance", settings, pipeline_runner, lambda *args: events.append(args), trial=trial
+        [clip],
+        "enhance",
+        settings,
+        pipeline_runner,
+        lambda *args: events.append(args),
+        trial=trial,
     )[0]
     assert result.status == "completed", result.message
     assert len(phases) == (2 if stabilise else 1)
@@ -396,9 +416,13 @@ def test_single_stage_matches_standalone(
     assert result.status == "completed", result.message
     stage_settings = load_default(operation) | settings["stages"][operation]
     configuration = PipelineConfiguration.from_settings(settings)
-    stage_settings.update(crf=configuration.encoding.crf, preset=configuration.encoding.preset)
+    stage_settings.update(
+        crf=configuration.encoding.crf, preset=configuration.encoding.preset
+    )
     stage_settings["output_name"] = standalone.name
-    result = run_batch([clip], operation, stage_settings, pipeline_runner, lambda *args: None)[0]
+    result = run_batch(
+        [clip], operation, stage_settings, pipeline_runner, lambda *args: None
+    )[0]
     assert result.status == "completed", result.message
     digests = []
     for path in (output, standalone):
@@ -463,7 +487,9 @@ def test_pipeline_cancel_preserves_outputs(
         calls.append(arguments)
 
     pipeline_runner.run = cancel
-    result = run_batch([clip], "enhance", settings, pipeline_runner, lambda *args: None)[0]
+    result = run_batch(
+        [clip], "enhance", settings, pipeline_runner, lambda *args: None
+    )[0]
     assert result.status == "cancelled"
     assert destination.read_bytes() == b"existing video"
     assert motion.read_bytes() == b"existing motion"
@@ -471,7 +497,9 @@ def test_pipeline_cancel_preserves_outputs(
     assert not list(clip.parent.glob(".reefframe-*"))
 
 
-def test_motion_collision_and_disabled_stage(clip: Path, pipeline_runner: FFmpegRunner) -> None:
+def test_motion_collision_and_disabled_stage(
+    clip: Path, pipeline_runner: FFmpegRunner
+) -> None:
     """Check motion collisions only when enabled and preserve existing motion files.
 
     :param clip: Synthetic source video.
@@ -483,10 +511,14 @@ def test_motion_collision_and_disabled_stage(clip: Path, pipeline_runner: FFmpeg
     motion = destination.with_suffix(".trf")
     motion.write_bytes(b"existing motion")
     pipeline_runner.unavailable = lambda *args: ""
-    failed = run_batch([clip], "enhance", settings, pipeline_runner, lambda *args: None)[0]
+    failed = run_batch(
+        [clip], "enhance", settings, pipeline_runner, lambda *args: None
+    )[0]
     assert failed.status == "failed" and "Motion data already exists" in failed.message
     settings["enabled"] = ["reduce"]
-    result = run_batch([clip], "enhance", settings, pipeline_runner, lambda *args: None)[0]
+    result = run_batch(
+        [clip], "enhance", settings, pipeline_runner, lambda *args: None
+    )[0]
     assert result.status == "completed", result.message
     assert motion.read_bytes() == b"existing motion"
 
@@ -517,12 +549,18 @@ def test_pipeline_audio_policy(
     """
     had_audio = pipeline_runner.probe(clip).audio
     settings = pipeline_settings(("colour", "gamma")) | {"audio_policy": audio_policy}
-    result = run_batch([clip], "enhance", settings, pipeline_runner, lambda *args: None)[0]
+    result = run_batch(
+        [clip], "enhance", settings, pipeline_runner, lambda *args: None
+    )[0]
     assert result.status == "completed", result.message
-    assert pipeline_runner.probe(result.output).audio == (had_audio and audio_policy != "remove")
+    assert pipeline_runner.probe(result.output).audio == (
+        had_audio and audio_policy != "remove"
+    )
 
 
-def test_failed_pipeline_preserves_existing(clip: Path, pipeline_runner: FFmpegRunner) -> None:
+def test_failed_pipeline_preserves_existing(
+    clip: Path, pipeline_runner: FFmpegRunner
+) -> None:
     """Rendering errors leave existing video and motion outputs untouched.
 
     :param clip: Disposable synthetic video.
@@ -545,7 +583,9 @@ def test_failed_pipeline_preserves_existing(clip: Path, pipeline_runner: FFmpegR
         raise RuntimeError("Unsupported transform in filter graph")
 
     pipeline_runner.run = fail
-    result = run_batch([clip], "enhance", settings, pipeline_runner, lambda *args: None)[0]
+    result = run_batch(
+        [clip], "enhance", settings, pipeline_runner, lambda *args: None
+    )[0]
     assert result.status == "failed"
     assert "Unsupported transform" in result.message
     assert destination.read_bytes() == b"existing video"
@@ -565,7 +605,9 @@ def test_change_operations_with_invalid_filename(
     dialog = EnhanceDialog()
     dialog.controls["output_name"].setText("../invalid")
     opened = []
-    monkeypatch.setattr(OperationSelectionDialog, "exec", lambda self: opened.append(self) or 0)
+    monkeypatch.setattr(
+        OperationSelectionDialog, "exec", lambda self: opened.append(self) or 0
+    )
     dialog.change_operations()
     assert not opened
     assert "filename" in dialog.error.text()

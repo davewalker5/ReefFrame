@@ -54,7 +54,10 @@ class PipelineConfiguration:
         values = validate_pipeline(settings)
         reduced = "reduce" in values["enabled"]
         return cls(
-            stages=tuple(PipelineStage(name, values["stages"][name]) for name in values["enabled"]),
+            stages=tuple(
+                PipelineStage(name, values["stages"][name])
+                for name in values["enabled"]
+            ),
             encoding=EncodingSettings(
                 values["reduction_crf"] if reduced else values["crf"],
                 values["reduction_preset"] if reduced else values["preset"],
@@ -98,6 +101,7 @@ def validate_pipeline(settings: dict) -> dict:
     expected = load_default("enhance")
     if not isinstance(settings, dict) or settings.keys() != expected.keys():
         raise ValueError("Pipeline settings must contain exactly the documented keys")
+
     enabled = settings["enabled"]
     if (
         not isinstance(enabled, list)
@@ -105,21 +109,29 @@ def validate_pipeline(settings: dict) -> dict:
         or any(type(name) is not str or name not in STAGE_ORDER for name in enabled)
         or len(set(enabled)) != len(enabled)
     ):
-        raise ValueError("Choose at least one operation, without unknown or duplicate stages")
+        raise ValueError(
+            "Choose at least one operation, without unknown or duplicate stages"
+        )
+
     stages = settings["stages"]
     if not isinstance(stages, dict) or set(stages) != set(STAGE_ORDER):
-        raise ValueError("Pipeline stages must contain exactly the six documented operations")
+        raise ValueError(
+            "Pipeline stages must contain exactly the six documented operations"
+        )
+
     for operation, fields in STAGE_FIELDS.items():
         parameters = stages[operation]
         if not isinstance(parameters, dict) or set(parameters) != set(fields):
             raise ValueError(f"Invalid parameter keys for {operation}")
+
         validate(operation, load_default(operation) | parameters)
     # Existing standalone validation supplies numeric, enum and filename rules.
     shared = {key: settings[key] for key in load_default("reduce")}
     validate("reduce", shared)
     validate(
         "reduce",
-        shared | {"crf": settings["reduction_crf"], "preset": settings["reduction_preset"]},
+        shared
+        | {"crf": settings["reduction_crf"], "preset": settings["reduction_preset"]},
     )
     result = deepcopy(settings)
     result["enabled"] = [name for name in STAGE_ORDER if name in enabled]

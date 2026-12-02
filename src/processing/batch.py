@@ -15,7 +15,9 @@ from processing.ffmpeg_runner import CancelledError, FFmpegRunner
 from processing.file_naming import eligible, output_path
 from processing.trial import TRIAL_OPERATIONS, TrialRange
 
-PRESET_OPERATIONS = frozenset({"dehaze", "enhance", "stabilise", "gamma", "colour", "contrast"})
+PRESET_OPERATIONS = frozenset(
+    {"dehaze", "enhance", "stabilise", "gamma", "colour", "contrast"}
+)
 
 
 @dataclass(frozen=True)
@@ -70,11 +72,20 @@ def run_batch(
     :raises ValueError: If batch settings are invalid; per-file errors are returned as outcomes.
     """
     settings = validate(operation, settings)
-    pipeline = PipelineConfiguration.from_settings(settings) if operation == "enhance" else None
-    keep_motion = pipeline.keeps_motion() if pipeline else settings.get("keep_motion", False)
+    pipeline = (
+        PipelineConfiguration.from_settings(settings)
+        if operation == "enhance"
+        else None
+    )
+    keep_motion = (
+        pipeline.keeps_motion() if pipeline else settings.get("keep_motion", False)
+    )
     queue = tuple(Path(source).absolute() for source in sources)
     if trial is not None and (len(queue) != 1 or operation not in TRIAL_OPERATIONS):
-        raise ValueError("Trial mode requires one file and a supported correction operation")
+        raise ValueError(
+            "Trial mode requires one file and a supported correction operation"
+        )
+
     results = []
     destinations = set()
     source_paths = {str(path.resolve()).casefold() for path in queue}
@@ -82,25 +93,37 @@ def run_batch(
     for source in queue:
         if runner.cancelled.is_set():
             break
+
         try:
             if not eligible(source, operation):
                 results.append(JobResult(source, "skipped", "Ineligible input"))
                 continue
+
             destination = output_path(source, operation, settings)
             if trial is not None:
                 destination = destination.with_stem(destination.stem + trial.suffix())
+
             key = str(destination.resolve()).casefold()
             if key in source_paths:
                 raise ValueError("Output matches a queued source file")
+
             if key in destinations:
                 results.append(
-                    JobResult(source, "skipped", "Batch destination collision", destination)
+                    JobResult(
+                        source, "skipped", "Batch destination collision", destination
+                    )
                 )
                 continue
+
             destinations.add(key)
-            if (destination.exists() or destination.is_symlink()) and not settings["overwrite"]:
-                results.append(JobResult(source, "skipped", "Output already exists", destination))
+            if (destination.exists() or destination.is_symlink()) and not settings[
+                "overwrite"
+            ]:
+                results.append(
+                    JobResult(source, "skipped", "Output already exists", destination)
+                )
                 continue
+
             preset_destination = destination.with_suffix(".json")
             if (
                 operation in PRESET_OPERATIONS
@@ -108,56 +131,84 @@ def run_batch(
                 and not settings["overwrite"]
             ):
                 raise FileExistsError(f"Preset already exists: {preset_destination}")
+
             if pipeline:
                 effective = settings
                 if trial is not None and settings["audio_policy"] == "copy":
                     effective = settings | {"audio_policy": "aac"}
-                reason = runner.unavailable(operation, settings["comparison"], effective)
+
+                reason = runner.unavailable(
+                    operation, settings["comparison"], effective
+                )
             else:
                 reason = runner.unavailable(operation, settings["comparison"])
+
             if reason:
                 raise ValueError(reason)
+
             metadata = runner.probe(source)
             if trial is not None:
                 trial.validate(metadata.duration)
+
             if operation == "snapshot":
                 hours, minutes, seconds = settings["timestamp"].split(":")
                 if (
                     metadata.duration
-                    and int(hours) * 3600 + int(minutes) * 60 + float(seconds) >= metadata.duration
+                    and int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+                    >= metadata.duration
                 ):
                     raise ValueError("Snapshot timestamp is beyond the video duration")
+
             motion_destination = destination.with_suffix(".trf")
             if (
                 keep_motion
                 and (motion_destination.exists() or motion_destination.is_symlink())
                 and not settings["overwrite"]
             ):
-                raise FileExistsError(f"Motion data already exists: {motion_destination}")
-            with tempfile.TemporaryDirectory(prefix=".reefframe-", dir=source.parent) as directory:
+                raise FileExistsError(
+                    f"Motion data already exists: {motion_destination}"
+                )
+
+            with tempfile.TemporaryDirectory(
+                prefix=".reefframe-", dir=source.parent
+            ) as directory:
                 work = Path(directory)
                 temporary = work / ("result" + destination.suffix)
                 module = importlib.import_module("processing." + operation)
                 phases = (
                     module.build_phases(source, temporary, settings)
                     if operation in ("stabilise", "enhance")
-                    else [("Rendering", module.build_arguments(source, temporary, settings))]
+                    else [
+                        (
+                            "Rendering",
+                            module.build_arguments(source, temporary, settings),
+                        )
+                    ]
                 )
                 for phase_index, (phase, arguments) in enumerate(phases):
                     if trial is not None and "-c:a" in arguments:
                         audio_index = arguments.index("-c:a") + 1
                         if arguments[audio_index] == "copy":
                             arguments[audio_index] = "aac"
+
                     phase_label = (
-                        f"{phase} ({phase_index + 1}/{len(phases)})" if pipeline else phase
+                        f"{phase} ({phase_index + 1}/{len(phases)})"
+                        if pipeline
+                        else phase
                     )
                     event(
-                        source.name, phase_index * 99 / len(phases) if pipeline else 0, phase_label
+                        source.name,
+                        phase_index * 99 / len(phases) if pipeline else 0,
+                        phase_label,
                     )
                     runner.run(
-                        trial.apply(arguments, str(source)) if trial is not None else arguments,
+                        trial.apply(arguments, str(source))
+                        if trial is not None
+                        else arguments,
                         work,
-                        trial.end - trial.start if trial is not None else metadata.duration,
+                        trial.end - trial.start
+                        if trial is not None
+                        else metadata.duration,
                         lambda percent: event(
                             source.name,
                             (phase_index + percent / 100) * 99 / len(phases)
@@ -167,19 +218,29 @@ def run_batch(
                         ),
                         lambda line: event(source.name, -1, line),
                     )
+
                 if not temporary.is_file() or temporary.stat().st_size == 0:
                     raise ValueError("FFmpeg did not produce a nonempty output")
+
                 runner.probe(temporary)
                 if runner.cancelled.is_set():
                     raise CancelledError("Cancelled")
+
                 if operation in PRESET_OPERATIONS:
                     preset_temporary = work / "preset.json"
                     save_preset(preset_temporary, operation, settings)
                     publish(preset_temporary, preset_destination, settings["overwrite"])
+
                 if keep_motion:
-                    publish(work / "motion.trf", motion_destination, settings["overwrite"])
+                    publish(
+                        work / "motion.trf", motion_destination, settings["overwrite"]
+                    )
+
                 publish(temporary, destination, settings["overwrite"])
-            results.append(JobResult(source, "completed", "Created output", destination))
+
+            results.append(
+                JobResult(source, "completed", "Created output", destination)
+            )
             # Duration-based FFmpeg estimates can stop below 100 even on success.
             event(source.name, 100, "Completed")
         except CancelledError:
@@ -196,6 +257,9 @@ def run_batch(
                 for status in ("completed", "skipped", "failed", "cancelled")
             }
             event(
-                source.name, -2, " • ".join(f"{count} {status}" for status, count in counts.items())
+                source.name,
+                -2,
+                " • ".join(f"{count} {status}" for status, count in counts.items()),
             )
+
     return results

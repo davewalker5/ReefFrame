@@ -96,23 +96,34 @@ class EnhanceDialog(BaseOperationDialog):
         for name in STAGE_ORDER:
             group = QGroupBox(OPERATION_LABELS[name], grid_widget)
             form = QFormLayout(group)
-            form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+            form.setFieldGrowthPolicy(
+                QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+            )
             self.stage_sections[name] = group
             controls = {}
             for key in STAGE_FIELDS[name]:
                 label = PARAMETER_LABELS[key]
-                control = parameter_control(key, self.values["stages"][name][key], label)
+                control = parameter_control(
+                    key, self.values["stages"][name][key], label
+                )
                 if key == "optzoom":
                     control.setToolTip("0: off; 1: adaptive zoom; 2: static zoom.")
                 elif key == "gamma":
-                    control.setToolTip("0.1–3.0; 1 is neutral. Above 1 lightens midtones.")
+                    control.setToolTip(
+                        "0.1–3.0; 1 is neutral. Above 1 lightens midtones."
+                    )
+
                 controls[key] = control
                 form.addRow(label, control)
+
             note = QLabel(SECTION_NOTES[name])
             note.setWordWrap(True)
             form.addRow(note)
             self.stage_controls[name] = controls
-        self.normal_encoding, self.normal_controls = self.encoding_group("Output encoding", False)
+
+        self.normal_encoding, self.normal_controls = self.encoding_group(
+            "Output encoding", False
+        )
         self.body_form.addRow(self.normal_encoding)
         reduction_form = self.stage_sections["reduce"].layout()
         self.reduction_controls = self.add_encoding_fields(reduction_form, True)
@@ -147,6 +158,7 @@ class EnhanceDialog(BaseOperationDialog):
             control = parameter_control(key, self.values[stored_key], label)
             controls[key] = control
             form.addRow(label, control)
+
         return controls
 
     def update_sections(self) -> None:
@@ -155,12 +167,16 @@ class EnhanceDialog(BaseOperationDialog):
         for group in self.stage_sections.values():
             self.section_grid.removeWidget(group)
             group.hide()
+
         for index, name in enumerate(enabled):
             group = self.stage_sections[name]
             self.section_grid.addWidget(group, index // 2, index % 2)
             group.show()
+
         self.normal_encoding.setVisible("reduce" not in enabled)
-        self.summary.setText(f"{len(enabled)} operations selected — applied in the order shown")
+        self.summary.setText(
+            f"{len(enabled)} operations selected — applied in the order shown"
+        )
 
     def settings(self) -> dict:
         """Collect stage values and shared options without persisting trial controls.
@@ -173,14 +189,17 @@ class EnhanceDialog(BaseOperationDialog):
             values["stages"][name] = {
                 key: control_value(control) for key, control in controls.items()
             }
+
         for prefix, controls in (
             ("", self.normal_controls),
             ("reduction_", self.reduction_controls),
         ):
             for key, control in controls.items():
                 values[prefix + key] = control_value(control)
+
         for key, control in self.controls.items():
             values[key] = control_value(control)
+
         return validate("enhance", values)
 
     def set_values(self, values: dict) -> None:
@@ -194,14 +213,17 @@ class EnhanceDialog(BaseOperationDialog):
         for name, controls in self.stage_controls.items():
             for key, control in controls.items():
                 set_control_value(control, values["stages"][name][key])
+
         for prefix, controls in (
             ("", self.normal_controls),
             ("reduction_", self.reduction_controls),
         ):
             for key, control in controls.items():
                 set_control_value(control, values[prefix + key])
+
         for key, control in self.controls.items():
             set_control_value(control, values[key])
+
         self.update_sections()
 
     def choose_operations(self) -> bool:
@@ -214,9 +236,11 @@ class EnhanceDialog(BaseOperationDialog):
         except ValueError as error:
             self.error.setText(str(error))
             return False
+
         selection = OperationSelectionDialog(values, self)
         if not selection.exec():
             return False
+
         self.set_values(selection.values)
         return True
 
@@ -231,4 +255,5 @@ class EnhanceDialog(BaseOperationDialog):
         """
         if not self.choose_operations():
             return 0
+
         return super().exec()
