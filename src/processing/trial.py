@@ -21,21 +21,29 @@ class TrialRange:
         """
         if not all(math.isfinite(value) for value in (self.start, self.end, duration)):
             raise ValueError("Trial times and video duration must be finite")
+
         if not 0 <= self.start < self.end <= duration:
-            raise ValueError("Trial times must satisfy 0 ≤ start < end ≤ video duration")
+            raise ValueError(
+                "Trial times must satisfy 0 ≤ start < end ≤ video duration"
+            )
 
     def apply(self, arguments: list[str], source: str) -> list[str]:
-        """Limit every original-source input, leaving intermediate inputs untouched.
+        """Limit each original-source input and the phase output to the trial.
 
         :param arguments: Original FFmpeg arguments for one processing phase.
         :param source: Absolute original-source filename.
-        :return: Arguments with accurate input seeking and a bounded input duration.
+        :return: Arguments that seek the source and cap input and output durations.
         """
+        duration = str(self.end - self.start)
         result = []
-        for index, argument in enumerate(arguments):
+        for index, argument in enumerate(arguments[:-1]):
             if argument == "-i" and arguments[index + 1] == source:
-                result.extend(["-ss", str(self.start), "-t", str(self.end - self.start)])
+                result.extend(["-ss", str(self.start), "-t", duration])
+
             result.append(argument)
+
+        # A comparison filter graph can emit frames beyond the input cutoff.
+        result.extend(["-t", duration, arguments[-1]])
         return result
 
     def suffix(self) -> str:

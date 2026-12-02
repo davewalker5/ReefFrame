@@ -161,8 +161,12 @@ def test_trial_state_is_not_remembered(application: QApplication) -> None:
     reopened.close()
 
 
-@pytest.mark.parametrize("stored", ["{", "[]", "null", '{"version": 99, "settings": {}}'])
-def test_invalid_preferences_fall_back(stored: str, caplog: pytest.LogCaptureFixture) -> None:
+@pytest.mark.parametrize(
+    "stored", ["{", "[]", "null", '{"version": 99, "settings": {}}']
+)
+def test_invalid_preferences_fall_back(
+    stored: str, caplog: pytest.LogCaptureFixture
+) -> None:
     """Invalid or obsolete saved data restores defaults and produces a diagnostic.
 
     :param stored: Malformed remembered settings JSON.
@@ -212,13 +216,17 @@ print(json.dumps(load_operation_settings("enhance")))
 def test_qt_preferences_location() -> None:
     """Use the same Qt AppConfigLocation file as existing window and preset preferences."""
     directory = Path(
-        QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppConfigLocation)
+        QStandardPaths.writableLocation(
+            QStandardPaths.StandardLocation.AppConfigLocation
+        )
     )
     assert Path(user_preferences().fileName()) == directory / "preferences.ini"
     handle = user_preferences()
     handle.setValue("folder", "existing folder preference")
     handle.sync()
-    remember_operation_settings("contrast", load_default("contrast") | {"contrast": 1.4})
+    remember_operation_settings(
+        "contrast", load_default("contrast") | {"contrast": 1.4}
+    )
     assert user_preferences().value("folder") == "existing folder preference"
 
 
@@ -287,6 +295,8 @@ def test_integer_saved_float_keeps_decimal_control(
     control.setValue(1.25)
     settings = dialog.settings()
     assert (
-        settings["stages"]["gamma"]["gamma"] if operation == "enhance" else settings["gamma"]
+        settings["stages"]["gamma"]["gamma"]
+        if operation == "enhance"
+        else settings["gamma"]
     ) == 1.25
     dialog.close()

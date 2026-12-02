@@ -1,6 +1,13 @@
 """Reusable typed parameter widgets for standalone and sectioned settings forms."""
 
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QLineEdit, QSpinBox, QWidget
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QLineEdit,
+    QSpinBox,
+    QWidget,
+)
 
 from config.settings import CHOICES, RANGES
 
@@ -24,9 +31,11 @@ def parameter_control(key: str, default: object, label: str) -> QWidget:
         if isinstance(default, float):
             control.setDecimals(3)
             control.setSingleStep(0.01)
+
         control.setToolTip(f"Allowed range: {RANGES[key][0]} to {RANGES[key][1]}")
     else:
         control = QLineEdit()
+
     control.setAccessibleName(label)
     set_control_value(control, default)
     return control
@@ -56,8 +65,11 @@ def control_value(control: QWidget) -> str | bool | int | float:
     """
     if isinstance(control, QComboBox):
         return control.currentText()
+
     if isinstance(control, QCheckBox):
         return control.isChecked()
+
     if isinstance(control, (QSpinBox, QDoubleSpinBox)):
         return control.value()
+
     return control.text()

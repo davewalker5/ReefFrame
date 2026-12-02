@@ -183,7 +183,9 @@ def test_operation_selection_opens_dialog(
     assert window.table.item(0, 3).text() == "Eligible"
     window.table.selectRow(0)
     opened = []
-    monkeypatch.setattr(DIALOGS[operation], "exec", lambda self: opened.append(self.operation) or 0)
+    monkeypatch.setattr(
+        DIALOGS[operation], "exec", lambda self: opened.append(self.operation) or 0
+    )
     window.start_batch(all_eligible)
     assert opened == [operation]
     assert window.worker is None

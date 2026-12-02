@@ -18,7 +18,21 @@ def build_arguments(source: Path, destination: Path, settings: dict) -> list[str
     s = validate("snapshot", settings)
     args = ["-ss", s["timestamp"], "-i", str(source)]
     if s["comparison"]:
-        args += ["-filter_complex", "[0:v:0]split[a][b];[a][b]hstack=inputs=2[v]", "-map", "[v]"]
+        args += [
+            "-filter_complex",
+            "[0:v:0]split[a][b];[a][b]hstack=inputs=2[v]",
+            "-map",
+            "[v]",
+        ]
     else:
         args += ["-map", "0:v:0"]
-    return args + ["-frames:v", "1", "-update", "1", "-pix_fmt", "rgb24", str(destination)]
+
+    return args + [
+        "-frames:v",
+        "1",
+        "-update",
+        "1",
+        "-pix_fmt",
+        "rgb24",
+        str(destination),
+    ]

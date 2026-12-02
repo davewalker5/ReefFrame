@@ -46,6 +46,7 @@ class OperationSelectionDialog(QDialog):
             checkbox.setChecked(name in self.values["enabled"])
             self.checkboxes[name] = checkbox
             layout.addWidget(checkbox)
+
         self.error = QLabel()
         self.error.setWordWrap(True)
         layout.addWidget(self.error)
@@ -66,31 +67,41 @@ class OperationSelectionDialog(QDialog):
     def import_preset(self) -> None:
         """Load a validated pipeline preset without partially changing selections."""
         name, _ = QFileDialog.getOpenFileName(
-            self, "Load pipeline preset", str(preset_directory(user_directory())), "JSON (*.json)"
+            self,
+            "Load pipeline preset",
+            str(preset_directory(user_directory())),
+            "JSON (*.json)",
         )
         if not name:
             return
+
         try:
             values = load_preset(Path(name), "enhance")
         except (ValueError, OSError) as error:
             self.error.setText(str(error))
             return
+
         self.values = values
         for operation, checkbox in self.checkboxes.items():
             checkbox.setChecked(operation in values["enabled"])
+
         self.error.clear()
         remember_preset_directory(Path(name))
 
     def accept(self) -> None:
         """Require at least one selected stage before continuing."""
-        enabled = [name for name, checkbox in self.checkboxes.items() if checkbox.isChecked()]
+        enabled = [
+            name for name, checkbox in self.checkboxes.items() if checkbox.isChecked()
+        ]
         if not enabled:
             self.error.setText("Choose at least one operation.")
             return
+
         try:
             remember_pipeline_selection(enabled)
         except (ValueError, OSError) as error:
             self.error.setText(str(error))
             return
+
         self.values["enabled"] = enabled
         super().accept()

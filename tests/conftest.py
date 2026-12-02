@@ -55,7 +55,9 @@ def clip(tmp_path, request):
     ]
     if audio:
         args += ["-f", "lavfi", "-i", "sine=frequency=440:duration=1", "-c:a", "aac"]
-    subprocess.run(args + ["-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], check=True)
+    subprocess.run(
+        args + ["-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], check=True
+    )
     return path
 
 

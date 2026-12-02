@@ -19,6 +19,7 @@ def build_arguments(source: Path, destination: Path, settings: dict) -> list[str
     graph = f"[0:v:0]fps={s['fps']},scale={s['width']}:-1:flags=lanczos"
     if s["comparison"]:
         graph += ",split[left][right];[left][right]hstack=inputs=2"
+
     graph += (
         f",split[a][b];[a]palettegen=max_colors={s['colors']}[p];"
         f"[b][p]paletteuse=dither={s['dither']}[v]"

@@ -17,7 +17,8 @@ def user_preferences() -> QSettings:
     :return: Fresh settings handle sharing the application's preferences.ini file.
     """
     return QSettings(
-        str(operation_settings.user_directory() / "preferences.ini"), QSettings.Format.IniFormat
+        str(operation_settings.user_directory() / "preferences.ini"),
+        QSettings.Format.IniFormat,
     )
 
 
@@ -32,6 +33,7 @@ def load_operation_settings(operation: str) -> dict:
     stored = preferences.value(f"operations/{operation}")
     if stored is None:
         return defaults
+
     try:
         document = json.loads(stored)
         version = 2 if operation == "enhance" else 1
@@ -42,12 +44,15 @@ def load_operation_settings(operation: str) -> dict:
             or document["version"] != version
         ):
             raise ValueError("Unsupported remembered settings format")
+
         values = operation_settings.validate(operation, document["settings"])
     except (TypeError, ValueError) as error:
         LOGGER.warning("Ignoring invalid remembered %s settings: %s", operation, error)
         return defaults
+
     for key in PER_RUN_KEYS:
         values[key] = defaults[key]
+
     return values
 
 
@@ -63,6 +68,7 @@ def remember_operation_settings(operation: str, values: dict) -> None:
     defaults = operation_settings.load_default(operation)
     for key in PER_RUN_KEYS:
         values[key] = defaults[key]
+
     document = {"version": 2 if operation == "enhance" else 1, "settings": values}
     preferences = user_preferences()
     preferences.setValue(f"operations/{operation}", json.dumps(document))

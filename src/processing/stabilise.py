@@ -7,7 +7,9 @@ from processing.commands import COMPARISON_SCALE, audio_arguments, video_argumen
 from processing.correction_filters import motion_detection_filter, stabilise_filter
 
 
-def build_phases(source: Path, destination: Path, settings: dict) -> list[tuple[str, list[str]]]:
+def build_phases(
+    source: Path, destination: Path, settings: dict
+) -> list[tuple[str, list[str]]]:
     """
     Build phases referencing motion.trf exclusively inside the private working directory.
 
@@ -23,7 +25,18 @@ def build_phases(source: Path, destination: Path, settings: dict) -> list[tuple[
     phases = [
         (
             "Motion detection",
-            ["-i", str(source), "-map", "0:v:0", "-vf", detect, "-an", "-f", "null", "-"],
+            [
+                "-i",
+                str(source),
+                "-map",
+                "0:v:0",
+                "-vf",
+                detect,
+                "-an",
+                "-f",
+                "null",
+                "-",
+            ],
         )
     ]
     if s["comparison"]:
@@ -48,10 +61,23 @@ def build_phases(source: Path, destination: Path, settings: dict) -> list[tuple[
             "[0:v:0]setpts=PTS-STARTPTS[a];[1:v:0]setpts=PTS-STARTPTS[b];"
             f"[a][b]hstack=inputs=2:shortest=1,{COMPARISON_SCALE}[v]"
         )
-        args = ["-i", str(source), "-i", "stable.mkv", "-filter_complex", graph, "-map", "[v]"]
+        args = [
+            "-i",
+            str(source),
+            "-i",
+            "stable.mkv",
+            "-filter_complex",
+            graph,
+            "-map",
+            "[v]",
+        ]
     else:
         args = ["-i", str(source), "-map", "0:v:0", "-vf", transform]
+
     phases.append(
-        ("Rendering", args + video_arguments(s) + audio_arguments(s, True) + [str(destination)])
+        (
+            "Rendering",
+            args + video_arguments(s) + audio_arguments(s, True) + [str(destination)],
+        )
     )
     return phases

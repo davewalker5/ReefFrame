@@ -19,7 +19,9 @@ def contrast_filter(settings: dict) -> str:
     :param settings: Validated contrast parameters.
     :return: FFmpeg filter chain.
     """
-    return f"eq=contrast={settings['contrast']}" if settings["contrast"] != 1 else "null"
+    return (
+        f"eq=contrast={settings['contrast']}" if settings["contrast"] != 1 else "null"
+    )
 
 
 def colour_filter(settings: dict) -> str:
@@ -30,6 +32,7 @@ def colour_filter(settings: dict) -> str:
     """
     if all(settings[key] == 1 for key in ("red_gain", "green_gain", "blue_gain")):
         return "null"
+
     return (
         f"colorchannelmixer=rr={settings['red_gain']}:"
         f"gg={settings['green_gain']}:bb={settings['blue_gain']}"
@@ -45,6 +48,7 @@ def gamma_filter(settings: dict) -> str:
     filters = []
     if settings["gamma"] != 1:
         filters.append(f"eq=gamma={settings['gamma']}")
+
     if settings["shadow_lift"]:
         # Bound the lift derivative to keep legal luma monotonic. The squared
         # taper reaches zero with a continuous first derivative at its boundary.
@@ -54,6 +58,7 @@ def gamma_filter(settings: dict) -> str:
             "scale=in_range=auto:out_range=tv,format=yuv444p,"
             f"lutyuv=y='val+{lift}*pow(clip(1-(val-{LUMA_BLACK})/{extent},0,1),2)'"
         )
+
     return ",".join(filters) or "null"
 
 

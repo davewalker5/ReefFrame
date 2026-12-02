@@ -4,7 +4,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from config.pipeline import PipelineConfiguration
-from processing.commands import COMPARISON_SCALE, audio_arguments, filtered_video, video_arguments
+from processing.commands import (
+    COMPARISON_SCALE,
+    audio_arguments,
+    filtered_video,
+    video_arguments,
+)
 from processing.correction_filters import (
     colour_filter,
     contrast_filter,
@@ -52,12 +57,16 @@ def required_filters(configuration: PipelineConfiguration) -> tuple[str, ...]:
         elif stage.operation == "gamma":
             if parameters["gamma"] != 1:
                 required.add("eq")
+
             if parameters["shadow_lift"]:
                 required.update(("scale", "format", "lutyuv"))
+
     if not required:
         required.add("null")
+
     if configuration.comparison:
         required.update(("split", "setpts", "hstack", "scale"))
+
     return tuple(sorted(required))
 
 
@@ -103,7 +112,9 @@ def build_plan(source: Path, destination: Path, settings: dict) -> PipelinePlan:
         for stage in configuration.stages
         if stage.operation in FILTER_BUILDERS
     )
-    chain = ",".join(expression for expression in filters if expression != "null") or "null"
+    chain = (
+        ",".join(expression for expression in filters if expression != "null") or "null"
+    )
     phases = []
     for stage in configuration.stages:
         if stage.operation == "stabilise":
@@ -124,13 +135,19 @@ def build_plan(source: Path, destination: Path, settings: dict) -> PipelinePlan:
                     ],
                 )
             )
+
     phases.append(
-        ("Rendering pipeline", render_arguments(source, destination, configuration, chain))
+        (
+            "Rendering pipeline",
+            render_arguments(source, destination, configuration, chain),
+        )
     )
     return PipelinePlan(tuple(phases), filters, configuration.keeps_motion())
 
 
-def build_phases(source: Path, destination: Path, settings: dict) -> list[tuple[str, list[str]]]:
+def build_phases(
+    source: Path, destination: Path, settings: dict
+) -> list[tuple[str, list[str]]]:
     """Expose the processing plan through the shared phase-execution interface.
 
     :param source: Original source video.

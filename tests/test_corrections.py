@@ -20,7 +20,9 @@ def test_neutral_filter(operation):
     :param operation: Correction operation name.
     """
     module = importlib.import_module("processing." + operation)
-    arguments = module.build_arguments(Path("in.mp4"), Path("out.mp4"), load_default(operation))
+    arguments = module.build_arguments(
+        Path("in.mp4"), Path("out.mp4"), load_default(operation)
+    )
     assert arguments[arguments.index("-vf") + 1] == "null"
     assert arguments[arguments.index("-c:a") + 1] == "copy"
 
@@ -49,7 +51,9 @@ def test_invalid_correction(key, value):
         validate(operation, load_default(operation) | {key: value})
 
 
-def render_pixels(operation: str, changes: dict, pixels: bytes, pixel_format: str) -> bytes:
+def render_pixels(
+    operation: str, changes: dict, pixels: bytes, pixel_format: str
+) -> bytes:
     """Apply a generated filter to a single raw test frame without encoding loss.
 
     :param operation: Correction operation name.
@@ -100,7 +104,9 @@ def render_pixels(operation: str, changes: dict, pixels: bytes, pixel_format: st
 def test_shadow_transfer():
     """Lift shadows monotonically, preserve highlights and leave chroma untouched."""
     pixels = bytes(range(256)) + bytes([110] * 256) + bytes([140] * 256)
-    result = render_pixels("gamma", {"shadow_lift": 0.5, "shadow_range": 0.35}, pixels, "yuv444p")
+    result = render_pixels(
+        "gamma", {"shadow_lift": 0.5, "shadow_range": 0.35}, pixels, "yuv444p"
+    )
     assert result[16] > 16
     assert result[40] > 40
     assert result[100:236] == pixels[100:236]
@@ -165,14 +171,18 @@ def test_shared_preset_directory(application, tmp_path, monkeypatch):
     folder.mkdir()
     saved = folder / "gamma.json"
     starts = []
-    monkeypatch.setattr(base.QFileDialog, "getSaveFileName", lambda *args: (str(saved), ""))
+    monkeypatch.setattr(
+        base.QFileDialog, "getSaveFileName", lambda *args: (str(saved), "")
+    )
     dialog = DIALOGS["gamma"]()
     dialog.export_preset()
     assert settings.load_preset(saved, "gamma") == load_default("gamma")
     assert settings.preset_directory(tmp_path) == folder
     other = DIALOGS["colour"]()
     monkeypatch.setattr(
-        base.QFileDialog, "getOpenFileName", lambda *args: (starts.append(args[2]) or "", "")
+        base.QFileDialog,
+        "getOpenFileName",
+        lambda *args: (starts.append(args[2]) or "", ""),
     )
     other.import_preset()
     assert starts == [str(folder)]
@@ -197,8 +207,12 @@ def test_preset_import_and_failed_selection(application, tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "user_directory", lambda: tmp_path)
     monkeypatch.setattr(base, "user_directory", lambda: tmp_path)
     imported = tmp_path / "imported" / "colour.json"
-    settings.save_preset(imported, "colour", load_default("colour") | {"blue_gain": 0.6})
-    monkeypatch.setattr(base.QFileDialog, "getOpenFileName", lambda *args: (str(imported), ""))
+    settings.save_preset(
+        imported, "colour", load_default("colour") | {"blue_gain": 0.6}
+    )
+    monkeypatch.setattr(
+        base.QFileDialog, "getOpenFileName", lambda *args: (str(imported), "")
+    )
     dialog = DIALOGS["colour"]()
     dialog.import_preset()
     assert dialog.settings()["blue_gain"] == 0.6
@@ -206,7 +220,9 @@ def test_preset_import_and_failed_selection(application, tmp_path, monkeypatch):
     invalid = tmp_path / "invalid.json"
     invalid.write_text("{}")
     monkeypatch.setattr(base.QMessageBox, "warning", lambda *args: None)
-    monkeypatch.setattr(base.QFileDialog, "getOpenFileName", lambda *args: (str(invalid), ""))
+    monkeypatch.setattr(
+        base.QFileDialog, "getOpenFileName", lambda *args: (str(invalid), "")
+    )
     dialog.import_preset()
     assert dialog.settings()["blue_gain"] == 0.6
     assert settings.preset_directory(tmp_path) == imported.parent

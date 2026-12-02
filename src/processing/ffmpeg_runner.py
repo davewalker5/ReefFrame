@@ -54,7 +54,10 @@ def locate_tool(name: str, configured: str = "") -> str:
     for candidate in candidates:
         if candidate and Path(candidate).is_file() and os.access(candidate, os.X_OK):
             return str(Path(candidate).absolute())
-    raise FileNotFoundError(f"Cannot find {name}. Install FFmpeg or configure its absolute path.")
+
+    raise FileNotFoundError(
+        f"Cannot find {name}. Install FFmpeg or configure its absolute path."
+    )
 
 
 class FFmpegRunner:
@@ -81,7 +84,9 @@ class FFmpegRunner:
         self.filters = self._inspect("-filters")
         self.encoders = self._inspect("-encoders")
         self.version = self._inspect("-version")
-        self.probe_version = subprocess.check_output([self.ffprobe, "-version"], text=True)
+        self.probe_version = subprocess.check_output(
+            [self.ffprobe, "-version"], text=True
+        )
         LOGGER.info(
             "FFmpeg: %s\n%s\nFFprobe: %s\n%s",
             self.ffmpeg,
@@ -126,7 +131,9 @@ class FFmpegRunner:
             from config.pipeline import PipelineConfiguration
             from processing.enhance import required_filters
 
-            required = list(required_filters(PipelineConfiguration.from_settings(settings)))
+            required = list(
+                required_filters(PipelineConfiguration.from_settings(settings))
+            )
 
         # Comparison needs composition filters; VidStab also uses a lossless intermediate.
         if comparison:
@@ -135,11 +142,17 @@ class FFmpegRunner:
         # Match complete capability names, not substrings of similarly named filters.
         missing = [name for name in required if name not in self.filters.split()]
         encoders = (
-            ["png"] if operation == "snapshot" else ["gif"] if operation == "gif" else ["libx264"]
+            ["png"]
+            if operation == "snapshot"
+            else ["gif"]
+            if operation == "gif"
+            else ["libx264"]
         )
 
         if operation in ("convert", "stabilise") or (
-            operation == "enhance" and settings is not None and settings["audio_policy"] == "aac"
+            operation == "enhance"
+            and settings is not None
+            and settings["audio_policy"] == "aac"
         ):
             encoders.append("aac")
 
@@ -177,7 +190,9 @@ class FFmpegRunner:
         document = json.loads(result.stdout)
 
         # Processing maps 0:v:0, so metadata must describe that same first video stream.
-        video = next((s for s in document["streams"] if s["codec_type"] == "video"), None)
+        video = next(
+            (s for s in document["streams"] if s["codec_type"] == "video"), None
+        )
         if video is None:
             raise ValueError("No video stream found")
 
@@ -209,7 +224,9 @@ class FFmpegRunner:
         for argument in arguments[:-1]:
             if argument == "-i":
                 configured.extend(("-threads:v", limit))
+
             configured.append(argument)
+
         configured.extend(("-threads:v", limit, arguments[-1]))
         return configured
 
@@ -255,6 +272,7 @@ class FFmpegRunner:
         if self.thread_limit is not None:
             # OpenMP-enabled VidStab builds manage their own motion-detection threads.
             environment = os.environ | {"OMP_NUM_THREADS": str(self.thread_limit)}
+
         with subprocess.Popen(
             command,
             cwd=directory,
@@ -279,10 +297,14 @@ class FFmpegRunner:
             # Queue delivery keeps callbacks on the controlling worker thread, not reader threads.
             readers = [
                 threading.Thread(target=drain, args=(stream, diagnostic), daemon=True)
-                for stream, diagnostic in ((process.stdout, False), (process.stderr, True))
+                for stream, diagnostic in (
+                    (process.stdout, False),
+                    (process.stderr, True),
+                )
             ]
             for reader in readers:
                 reader.start()
+
             errors = []
 
             # Process exit can precede pipe EOF; retain diagnostics still buffered by the readers.

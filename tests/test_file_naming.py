@@ -31,9 +31,14 @@ def test_source_protection(tmp_path):
     path = tmp_path / "reef.mp4"
     with pytest.raises(ValueError, match="source"):
         output_path(
-            path, "reduce", load_default("reduce") | {"output_name": path.name, "overwrite": True}
+            path,
+            "reduce",
+            load_default("reduce") | {"output_name": path.name, "overwrite": True},
         )
-    assert output_path(path, "snapshot", load_default("snapshot")).name == "reef-00-00-00.png"
+    assert (
+        output_path(path, "snapshot", load_default("snapshot")).name
+        == "reef-00-00-00.png"
+    )
 
 
 @pytest.mark.parametrize(

@@ -156,13 +156,23 @@ def benchmark(runner: FFmpegRunner, directory: Path, stabilise: bool = False) ->
 def main() -> None:
     """Print benchmark measurements without persisting generated test media."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--ffmpeg", default="", help="Optional absolute FFmpeg executable")
-    parser.add_argument("--ffprobe", default="", help="Optional absolute FFprobe executable")
-    parser.add_argument("--stabilise", action="store_true", help="Include VidStab stabilisation")
+    parser.add_argument(
+        "--ffmpeg", default="", help="Optional absolute FFmpeg executable"
+    )
+    parser.add_argument(
+        "--ffprobe", default="", help="Optional absolute FFprobe executable"
+    )
+    parser.add_argument(
+        "--stabilise", action="store_true", help="Include VidStab stabilisation"
+    )
     arguments = parser.parse_args()
     runner = FFmpegRunner(arguments.ffmpeg, arguments.ffprobe)
     with tempfile.TemporaryDirectory(prefix="reefframe-benchmark-") as directory:
-        print(json.dumps(benchmark(runner, Path(directory), arguments.stabilise), indent=2))
+        print(
+            json.dumps(
+                benchmark(runner, Path(directory), arguments.stabilise), indent=2
+            )
+        )
 
 
 if __name__ == "__main__":

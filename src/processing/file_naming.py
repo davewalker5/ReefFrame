@@ -24,7 +24,9 @@ def eligible(path: Path, operation: str) -> bool:
     :param operation: Registered operation name used to select defaults and processing behaviour.
     :return: True for a regular file with the operation-specific input extension.
     """
-    return path.is_file() and path.suffix.lower() == (".mov" if operation == "convert" else ".mp4")
+    return path.is_file() and path.suffix.lower() == (
+        ".mov" if operation == "convert" else ".mp4"
+    )
 
 
 def scan(folder: Path) -> list[Path]:
@@ -36,7 +38,11 @@ def scan(folder: Path) -> list[Path]:
     :raises OSError: If the folder cannot be read.
     """
     return sorted(
-        (p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in (".mov", ".mp4")),
+        (
+            p
+            for p in folder.iterdir()
+            if p.is_file() and p.suffix.lower() in (".mov", ".mp4")
+        ),
         key=lambda p: p.name.casefold(),
     )
 
@@ -55,11 +61,17 @@ def output_path(source: Path, operation: str, settings: dict) -> Path:
     suffix = SUFFIXES[operation]
     if operation == "snapshot":
         suffix = "-" + settings["timestamp"].replace(":", "-")
+
     if settings["comparison"]:
         suffix += "-comparison"
-    destination = source.with_name(settings["output_name"] or source.stem + suffix + extension)
+
+    destination = source.with_name(
+        settings["output_name"] or source.stem + suffix + extension
+    )
     if destination.suffix.lower() != extension:
         destination = destination.with_name(destination.name + extension)
+
     if destination.resolve() == source.resolve():
         raise ValueError("Output must not overwrite the source")
+
     return destination

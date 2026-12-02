@@ -37,7 +37,9 @@ from processing.file_naming import eligible, scan
 from processing.trial import TRIAL_OPERATIONS
 
 DIALOGS = {
-    name: getattr(importlib.import_module(f"gui.dialogs.{name}_dialog"), name.title() + "Dialog")
+    name: getattr(
+        importlib.import_module(f"gui.dialogs.{name}_dialog"), name.title() + "Dialog"
+    )
     for name in OPERATIONS
 }
 
@@ -109,7 +111,9 @@ class MainWindow(QMainWindow):
         title = QLabel(display_title)
         title.setStyleSheet("font-size: 28px; font-weight: bold; color: #25c6bb")
         heading.addWidget(title, 0, 1)
-        heading.addWidget(QLabel("Prepare, enhance and refine your underwater footage"), 1, 1)
+        heading.addWidget(
+            QLabel("Prepare, enhance and refine your underwater footage"), 1, 1
+        )
         heading.setColumnStretch(1, 1)
         layout.addLayout(heading)
         folder_row = QHBoxLayout()
@@ -118,7 +122,9 @@ class MainWindow(QMainWindow):
             "background-color: #123f49; color: #e5faf7; border: 1px solid #277079; "
             "border-radius: 6px; padding: 8px 12px;"
         )
-        self.folder_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.folder_label.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
         folder_row.addWidget(self.folder_label, 1)
         self.folder_button = QPushButton("Choose folder…")
         self.folder_button.clicked.connect(self.choose_folder)
@@ -128,7 +134,9 @@ class MainWindow(QMainWindow):
         folder_row.addWidget(refresh)
         layout.addLayout(folder_row)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["Filename", "Extension", "Size (MiB)", "Eligibility"])
+        self.table.setHorizontalHeaderLabels(
+            ["Filename", "Extension", "Size (MiB)", "Eligibility"]
+        )
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -147,9 +155,11 @@ class MainWindow(QMainWindow):
         self.operation.addItem(OPERATION_LABELS["enhance"], "enhance")
         self.operation.insertSeparator(1)
         for name in sorted(
-            (name for name in OPERATIONS if name != "enhance"), key=OPERATION_LABELS.__getitem__
+            (name for name in OPERATIONS if name != "enhance"),
+            key=OPERATION_LABELS.__getitem__,
         ):
             self.operation.addItem(OPERATION_LABELS[name], name)
+
         self.operation.currentTextChanged.connect(self.refresh)
         controls.addWidget(QLabel("Operation"))
         controls.addWidget(self.operation)
@@ -160,6 +170,7 @@ class MainWindow(QMainWindow):
             button = QPushButton(label)
             button.clicked.connect(callback)
             controls.addWidget(button)
+
         self.selected_button = QPushButton("Process selected…")
         self.selected_button.clicked.connect(lambda: self.start_batch(False))
         controls.addWidget(self.selected_button)
@@ -221,7 +232,9 @@ class MainWindow(QMainWindow):
 
     def choose_folder(self) -> None:
         """Choose an immediate folder with a native folder picker."""
-        name = QFileDialog.getExistingDirectory(self, "Choose footage folder", str(self.folder))
+        name = QFileDialog.getExistingDirectory(
+            self, "Choose footage folder", str(self.folder)
+        )
         if name:
             self.folder = Path(name)
             self.preferences.setValue("folder", name)
@@ -253,6 +266,7 @@ class MainWindow(QMainWindow):
             # A file can disappear or become unreadable between the scan and its stat call.
             except OSError:
                 size = "Unreadable"
+
             values = [
                 path.name,
                 path.suffix,
@@ -272,6 +286,7 @@ class MainWindow(QMainWindow):
             if path in selected:
                 for column in range(self.table.columnCount()):
                     self.table.item(row, column).setSelected(True)
+
         reason = (
             self.runner.unavailable(operation)
             if self.runner
@@ -288,7 +303,8 @@ class MainWindow(QMainWindow):
         # Refreshes during processing must not replace the active file/phase message.
         if not busy:
             self.status.setText(
-                reason or f"{sum(eligible(p, operation) for p in self.paths)} eligible files"
+                reason
+                or f"{sum(eligible(p, operation) for p in self.paths)} eligible files"
             )
 
     def open_video(self, item: QTableWidgetItem) -> None:
@@ -298,11 +314,16 @@ class MainWindow(QMainWindow):
         """
         path = Path(item.data(Qt.ItemDataRole.UserRole)).absolute()
         if not path.is_file():
-            QMessageBox.warning(self, "Cannot open video", f"Video no longer exists: {path}")
+            QMessageBox.warning(
+                self, "Cannot open video", f"Video no longer exists: {path}"
+            )
             return
+
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
             QMessageBox.warning(
-                self, "Cannot open video", f"Could not open the default player for: {path}"
+                self,
+                "Cannot open video",
+                f"Could not open the default player for: {path}",
             )
 
     def selected_paths(self) -> list[Path]:
@@ -336,21 +357,32 @@ class MainWindow(QMainWindow):
         sources = [path for path in sources if eligible(path, operation)]
         if not sources:
             QMessageBox.information(
-                self, "No eligible files", "Select files marked Eligible for this operation."
+                self,
+                "No eligible files",
+                "Select files marked Eligible for this operation.",
             )
             return
 
         dialog = DIALOGS[operation](self)
         if operation in TRIAL_OPERATIONS:
             duration = 0
-            reason = "Trial mode requires a single selected video; use Process selected."
+            reason = (
+                "Trial mode requires a single selected video; use Process selected."
+            )
             if single_selected:
                 try:
                     duration = self.runner.probe(sources[0]).duration
                     reason = "Trial mode requires a video with a known duration."
-                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+                except (
+                    OSError,
+                    ValueError,
+                    RuntimeError,
+                    subprocess.SubprocessError,
+                ) as error:
                     reason = f"Cannot determine video duration: {error}"
+
             dialog.configure_trial(duration, reason)
+
         if not dialog.exec():
             return
 
@@ -407,6 +439,7 @@ class MainWindow(QMainWindow):
             self.log.appendPlainText(
                 f"{result.status}: {result.source.name}: {result.message} {result.output or ''}"
             )
+
         self.log.appendPlainText(
             " • ".join(f"{count} {status}" for status, count in counts.items())
         )
@@ -424,6 +457,7 @@ class MainWindow(QMainWindow):
         if self.close_requested:
             self.close()
             return
+
         self.refresh()
 
     def cancel(self) -> None:
@@ -433,7 +467,13 @@ class MainWindow(QMainWindow):
 
     def diagnostics(self) -> None:
         """Configure processing CPU usage and tool paths, and show tool versions."""
-        from PySide6.QtWidgets import QDialog, QDialogButtonBox, QFormLayout, QLineEdit, QTextEdit
+        from PySide6.QtWidgets import (
+            QDialog,
+            QDialogButtonBox,
+            QFormLayout,
+            QLineEdit,
+            QTextEdit,
+        )
 
         dialog = QDialog(self)
         dialog.setWindowTitle("ReefFrame settings")
@@ -443,15 +483,21 @@ class MainWindow(QMainWindow):
         cpu_preset = QComboBox()
         for preset in CPU_PRESETS:
             cpu_preset.addItem(preset.capitalize(), preset)
-        selected_preset = cpu_preset.findData(self.preferences.value("cpu_preset", "automatic"))
+
+        selected_preset = cpu_preset.findData(
+            self.preferences.value("cpu_preset", "automatic")
+        )
         cpu_preset.setCurrentIndex(max(0, selected_preset))
         form.addRow("Processing CPU Profile", cpu_preset)
         controls = {}
         for tool in ("ffmpeg", "ffprobe"):
             control = QLineEdit(str(self.preferences.value(tool, "")))
-            control.setPlaceholderText("Automatic discovery, or absolute executable path")
+            control.setPlaceholderText(
+                "Automatic discovery, or absolute executable path"
+            )
             form.addRow(tool, control)
             controls[tool] = control
+
         layout.addLayout(form)
         information = QTextEdit()
         information.setReadOnly(True)
@@ -465,7 +511,8 @@ class MainWindow(QMainWindow):
         )
         layout.addWidget(information)
         buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
+            QDialogButtonBox.StandardButton.Save
+            | QDialogButtonBox.StandardButton.Cancel
         )
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
@@ -476,6 +523,7 @@ class MainWindow(QMainWindow):
             self.preferences.setValue("cpu_preset", cpu_preset.currentData())
             for tool, control in controls.items():
                 self.preferences.setValue(tool, control.text())
+
             self.preferences.sync()
             self.check_dependencies()
             self.refresh()

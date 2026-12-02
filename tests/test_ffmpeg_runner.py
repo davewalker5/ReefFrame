@@ -25,7 +25,16 @@ def test_cancel_running(tmp_path):
     try:
         with pytest.raises(CancelledError):
             runner.run(
-                ["-re", "-f", "lavfi", "-i", "testsrc2=duration=30:size=64x64", "-f", "null", "-"],
+                [
+                    "-re",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "testsrc2=duration=30:size=64x64",
+                    "-f",
+                    "null",
+                    "-",
+                ],
                 tmp_path,
                 30,
                 lambda value: None,
